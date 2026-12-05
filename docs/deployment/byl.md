@@ -76,7 +76,7 @@ Run `python3 scripts/verify_release.py <full-revision>` for public release check
 `bash scripts/release.sh` builds and smoke-tests without deploying by default.
 
 Host-only receiver state lives in
-`~/.local/state/fleet-deploy/byl/releases/`. Each `receipt.json` records prior and
+`/srv/apps/byl/deploy/state/releases/` on the NUC. Each `receipt.json` records prior and
 new image IDs and an exact rollback command. Check that a later deployment has
 not superseded it before running that command as the host operator. CI refuses
 to deploy an old revision. Do not run migration `down` to roll back an image.
