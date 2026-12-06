@@ -30,6 +30,11 @@ updates:
       # Pinned exactly in package.json: 6.17.0 fails the web checks, and map
       # updates change what visitors see. Update it by hand.
       - dependency-name: maplibre-gl
+      # 4.2.0 reformats 51 Svelte files and moves whitespace inside inline
+      # elements, which can change rendered text, so it fails Web quality.
+      # Take it by hand with a formatting pass and a visual check.
+      - dependency-name: prettier-plugin-svelte
+        versions: [">=4.2.0"]
 
   - package-ecosystem: docker
     directories:
