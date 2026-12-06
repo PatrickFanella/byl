@@ -49,5 +49,10 @@
 	},
 	"dependencies": {
 		"maplibre-gl": "6.4.1"
+	},
+	"overrides": {
+		"@tailwindcss/typography": {
+			"postcss-selector-parser": "^6.1.5"
+		}
 	}
 }
