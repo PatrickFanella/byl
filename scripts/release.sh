@@ -7,6 +7,27 @@ scratch=$(mktemp -d)
 cleanup() { rm -rf "$scratch"; }
 trap cleanup EXIT
 
+# The receiver deploys only Gitea's current main. When a newer main arrives
+# during this run, that run deploys it, so this one stops without failing.
+exec 3>&1
+superseded() {
+  if [[ ! -e $scratch/superseded ]]; then
+    touch "$scratch/superseded"
+    echo "::notice::$revision is no longer the current main; the CI run for the newer main deploys it." >&3
+    if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo "superseded=true" >> "$GITHUB_OUTPUT"; fi
+  fi
+  exit 0
+}
+
+# Runs one receiver command; stdin and stdout pass through.
+remote() {
+  local status=0
+  ssh -F "$scratch/ssh_config" byl-deploy "$1" 2> "$scratch/ssh.err" || status=$?
+  cat "$scratch/ssh.err" >&2
+  if ((status != 0)) && grep -q 'no longer the current main' "$scratch/ssh.err"; then superseded; fi
+  return "$status"
+}
+
 if [[ $deploy == true ]]; then
   : "${HOMELAB_DEPLOY_KEY:?missing app-specific deploy key}"
   : "${HOMELAB_KNOWN_HOSTS:?missing pinned host key}"
@@ -34,7 +55,7 @@ fi
 for service in api web; do
   image="fleet-deploy/byl/$service:$revision"
   if [[ $deploy == true ]]; then
-    ssh -F "$scratch/ssh_config" byl-deploy "artifact $revision $service" > "$scratch/artifact.json"
+    remote "artifact $revision $service" > "$scratch/artifact.json"
     if python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["available"] else 1)' "$scratch/artifact.json"; then
       echo "Reusing accepted $service image for $revision"
       continue
@@ -49,11 +70,15 @@ for service in api web; do
   fi
   bash scripts/smoke-release.sh "$service" "$image" "$revision"
   if [[ $deploy == true ]]; then
-    docker save "$image" | ssh -F "$scratch/ssh_config" byl-deploy "receive $revision $service"
+    # remote runs in a subshell here, so its exit only ends the pipeline.
+    status=0
+    docker save "$image" | remote "receive $revision $service" || status=$?
+    if [[ -e $scratch/superseded ]]; then exit 0; fi
+    ((status == 0)) || exit "$status"
   fi
 done
 
 if [[ $deploy == true ]]; then
-  ssh -F "$scratch/ssh_config" byl-deploy "deploy $revision"
+  remote "deploy $revision"
   python3 scripts/verify_release.py "$revision"
 fi

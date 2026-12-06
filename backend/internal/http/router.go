@@ -71,7 +71,6 @@ func (d Deps) logger() *slog.Logger {
 // NewRouter wires every route.
 func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.StripSlashes)
 
